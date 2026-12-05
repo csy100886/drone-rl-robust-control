@@ -8,6 +8,7 @@ import config
 from envs.quadrotor_env import QuadrotorEnv
 from envs.wrappers import HistoryBufferWrapper
 from baselines.pid_controller import CascadedPIDController
+from utils.v2_support import load_v2_model, make_v2_eval_env, V2_LABEL, V2_COLOR
 
 
 WIND_SPEEDS = [2.0, 5.0, 8.0]      # 단계별 풍속 외란
@@ -33,10 +34,13 @@ def get_rl_models():
 
 def evaluate_controller(controller_type, model_obj, wind_speed, num_episodes=20):
     """
-    controller_type: 'pid', 'vanilla', 'dr'
+    controller_type: 'pid', 'vanilla', 'dr', 'v2'
     """
-    raw_env = QuadrotorEnv(enable_dr=False)
-    env = HistoryBufferWrapper(raw_env, history_length=config.HISTORY_LENGTH)
+    if controller_type == 'v2':
+        raw_env, env = make_v2_eval_env()
+    else:
+        raw_env = QuadrotorEnv(enable_dr=False)
+        env = HistoryBufferWrapper(raw_env, history_length=config.HISTORY_LENGTH)
     config.STEP_GUST_MAGNITUDE = np.array([wind_speed, 0.0, 0.0], dtype=np.float32)
 
     pid = CascadedPIDController(dt=config.DT) if controller_type == 'pid' else None
@@ -105,7 +109,8 @@ def evaluate_controller(controller_type, model_obj, wind_speed, num_episodes=20)
 def plot_3way_results(all_results):
     speeds = WIND_SPEEDS
     x = np.arange(len(speeds))
-    width = 0.25
+    has_v2 = 'v2' in all_results
+    width = 0.2 if has_v2 else 0.25
 
     fig = plt.figure(figsize=(15, 10))
 
@@ -113,7 +118,9 @@ def plot_3way_results(all_results):
     ax1 = fig.add_subplot(2, 2, 1)
     ax1.plot(speeds, [all_results['pid'][w]['rmse_mean'] for w in speeds], 'o--', color='forestgreen', label='Cascaded PID', lw=2)
     ax1.plot(speeds, [all_results['vanilla'][w]['rmse_mean'] for w in speeds], 's--', color='crimson', label='Vanilla PPO', lw=2)
-    ax1.plot(speeds, [all_results['dr'][w]['rmse_mean'] for w in speeds], '^-', color='royalblue', label='DR-PPO (Ours)', lw=2.2)
+    ax1.plot(speeds, [all_results['dr'][w]['rmse_mean'] for w in speeds], '^-', color='royalblue', label='DR-PPO v1', lw=2.2)
+    if has_v2:
+        ax1.plot(speeds, [all_results['v2'][w]['rmse_mean'] for w in speeds], 'D-', color=V2_COLOR, label=V2_LABEL, lw=2.2)
     ax1.set_title("Position Tracking Error (RMSE)", fontsize=11, fontweight='bold')
     ax1.set_xlabel("Gust Wind Speed (m/s)")
     ax1.set_ylabel("RMSE (m)")
@@ -125,7 +132,9 @@ def plot_3way_results(all_results):
     ax2 = fig.add_subplot(2, 2, 2)
     ax2.plot(speeds, [all_results['pid'][w]['max_disp_mean'] for w in speeds], 'o--', color='forestgreen', label='Cascaded PID', lw=2)
     ax2.plot(speeds, [all_results['vanilla'][w]['max_disp_mean'] for w in speeds], 's--', color='crimson', label='Vanilla PPO', lw=2)
-    ax2.plot(speeds, [all_results['dr'][w]['max_disp_mean'] for w in speeds], '^-', color='royalblue', label='DR-PPO (Ours)', lw=2.2)
+    ax2.plot(speeds, [all_results['dr'][w]['max_disp_mean'] for w in speeds], '^-', color='royalblue', label='DR-PPO v1', lw=2.2)
+    if has_v2:
+        ax2.plot(speeds, [all_results['v2'][w]['max_disp_mean'] for w in speeds], 'D-', color=V2_COLOR, label=V2_LABEL, lw=2.2)
     ax2.set_title("Max Displacement under Wind Gust", fontsize=11, fontweight='bold')
     ax2.set_xlabel("Gust Wind Speed (m/s)")
     ax2.set_ylabel("Max Displacement (m)")
@@ -135,9 +144,12 @@ def plot_3way_results(all_results):
 
     # 3. 비행 생존율 (막대 그래프)
     ax3 = fig.add_subplot(2, 2, 3)
-    ax3.bar(x - width, [all_results['pid'][w]['survival_rate'] for w in speeds], width, label='Cascaded PID', color='forestgreen', alpha=0.85)
-    ax3.bar(x, [all_results['vanilla'][w]['survival_rate'] for w in speeds], width, label='Vanilla PPO', color='crimson', alpha=0.85)
-    ax3.bar(x + width, [all_results['dr'][w]['survival_rate'] for w in speeds], width, label='DR-PPO (Ours)', color='royalblue', alpha=0.85)
+    off = -0.5 * width if has_v2 else 0.0
+    ax3.bar(x - width + off, [all_results['pid'][w]['survival_rate'] for w in speeds], width, label='Cascaded PID', color='forestgreen', alpha=0.85)
+    ax3.bar(x + off, [all_results['vanilla'][w]['survival_rate'] for w in speeds], width, label='Vanilla PPO', color='crimson', alpha=0.85)
+    ax3.bar(x + width + off, [all_results['dr'][w]['survival_rate'] for w in speeds], width, label='DR-PPO v1', color='royalblue', alpha=0.85)
+    if has_v2:
+        ax3.bar(x + 2 * width + off, [all_results['v2'][w]['survival_rate'] for w in speeds], width, label=V2_LABEL, color=V2_COLOR, alpha=0.85)
     ax3.set_title("Flight Survival Rate vs Wind Speed", fontsize=11, fontweight='bold')
     ax3.set_xlabel("Gust Wind Speed (m/s)")
     ax3.set_ylabel("Survival Rate (%)")
@@ -155,7 +167,10 @@ def plot_3way_results(all_results):
 
     ax4.plot(pid_sample["times"], pid_sample["positions"][:, 0], label=f"PID (Surv: {pid_sample['survived']})", color='forestgreen', linestyle=':', lw=1.8)
     ax4.plot(van_sample["times"], van_sample["positions"][:, 0], label=f"Vanilla PPO (Surv: {van_sample['survived']})", color='crimson', linestyle='--', lw=1.8)
-    ax4.plot(dr_sample["times"], dr_sample["positions"][:, 0], label=f"DR-PPO (Surv: {dr_sample['survived']})", color='royalblue', lw=2.2)
+    ax4.plot(dr_sample["times"], dr_sample["positions"][:, 0], label=f"DR-PPO v1 (Surv: {dr_sample['survived']})", color='royalblue', lw=2.2)
+    if has_v2:
+        v2_sample = all_results['v2'][8.0]['sample']
+        ax4.plot(v2_sample["times"], v2_sample["positions"][:, 0], label=f"{V2_LABEL} (Surv: {v2_sample['survived']})", color=V2_COLOR, lw=2.2)
     ax4.axhline(0.0, color='black', linestyle='-')
     ax4.axvspan(GUST_START, GUST_START + GUST_DURATION, color='gray', alpha=0.25, label='Gust 8.0 m/s')
     ax4.set_title("Transient Response under 8.0 m/s Gust", fontsize=11, fontweight='bold')
@@ -180,15 +195,19 @@ def main():
         'dr': dr_model
     }
 
-    all_results = {'pid': {}, 'vanilla': {}, 'dr': {}}
+    v2_model = load_v2_model()
+    if v2_model is not None:
+        models['v2'] = v2_model
+
+    all_results = {k: {} for k in models}
 
     print("=" * 80)
-    print("3자 제어기 성능 벤치마크 시작 (Cascaded PID vs Vanilla PPO vs DR-PPO)")
+    print("제어기 성능 벤치마크 시작 (Cascaded PID vs Vanilla PPO vs DR-PPO v1 vs DR-PPO v2)")
     print("=" * 80)
 
     for w in WIND_SPEEDS:
         print(f"\n>> 외란 풍속 {w:.1f} m/s 벤치마크 진행 중...")
-        for c_type in ['pid', 'vanilla', 'dr']:
+        for c_type in models:
             res = evaluate_controller(c_type, models[c_type], wind_speed=w, num_episodes=NUM_EPISODES)
             all_results[c_type][w] = res
 
@@ -206,7 +225,10 @@ def main():
 
         print(f"{w_str:<8} | {'Cascaded PID':<15} | {p_res['rmse_mean']:.4f} ± {p_res['rmse_std']:.4f}     | {p_res['max_disp_mean']:.4f} ± {p_res['max_disp_std']:.4f}  | {p_res['survival_rate']:>6.1f} %")
         print(f"{'':<8} | {'Vanilla PPO':<15} | {v_res['rmse_mean']:.4f} ± {v_res['rmse_std']:.4f}     | {v_res['max_disp_mean']:.4f} ± {v_res['max_disp_std']:.4f}  | {v_res['survival_rate']:>6.1f} %")
-        print(f"{'':<8} | {'DR-PPO (Ours)':<15} | {d_res['rmse_mean']:.4f} ± {d_res['rmse_std']:.4f}     | {d_res['max_disp_mean']:.4f} ± {d_res['max_disp_std']:.4f}  | {d_res['survival_rate']:>6.1f} %")
+        print(f"{'':<8} | {'DR-PPO v1':<15} | {d_res['rmse_mean']:.4f} ± {d_res['rmse_std']:.4f}     | {d_res['max_disp_mean']:.4f} ± {d_res['max_disp_std']:.4f}  | {d_res['survival_rate']:>6.1f} %")
+        if 'v2' in all_results:
+            v2_res = all_results['v2'][w]
+            print(f"{'':<8} | {'DR-PPO v2':<15} | {v2_res['rmse_mean']:.4f} ± {v2_res['rmse_std']:.4f}     | {v2_res['max_disp_mean']:.4f} ± {v2_res['max_disp_std']:.4f}  | {v2_res['survival_rate']:>6.1f} %")
         print("-" * 84)
     print("=" * 84)
 
@@ -214,4 +236,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    main()

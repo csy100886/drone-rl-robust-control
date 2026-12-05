@@ -73,13 +73,22 @@ def main():
         else:
             print(f">> [확인] DR-PPO 가중치 기보유: {dr_ckpt}")
 
+        # DR-PPO v2 학습 (관측 적분/직전 행동, 무작위 돌풍, 행동 필터 α=0.3)
+        v2_ckpt = "./models/v2/dr_ppo_v2.zip"
+        if not os.path.exists(v2_ckpt):
+            run_command([python_bin, "train_v2.py", "--name", "dr_ppo_v2", "--seed", "1",
+                         "--steps", "1200000", "--alpha", "0.3", "--export", v2_ckpt],
+                        "DR-PPO v2 모델 학습")
+        else:
+            print(f">> [확인] DR-PPO v2 가중치 기보유: {v2_ckpt}")
+
     # -------------------------------------------------------------
     # [Stage 3] 핵심 성능 벤치마크 평가 및 그래프 생성
     # -------------------------------------------------------------
     print_banner("Stage 3. 제어기 성능 벤치마크 및 시각화 플롯 생성")
     
     # 3.1 PID vs Vanilla vs DR-PPO 3자 비교
-    run_command([python_bin, "benchmark_3way.py"], "3자 제어기(PID vs Vanilla vs DR-PPO) 벤치마크")
+    run_command([python_bin, "benchmark_3way.py"], "제어기(PID vs Vanilla vs DR-PPO v1 vs v2) 벤치마크")
 
     # 3.2 극한 스트레스 테스트 (Mass +30%, Delay 50ms)
     run_command([python_bin, "benchmark_stress.py"], "극한 스트레스 조건(질량 +30%, 50ms 지연) 벤치마크")
@@ -132,4 +141,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    main()

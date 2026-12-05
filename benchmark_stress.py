@@ -8,6 +8,7 @@ from stable_baselines3 import PPO
 import config
 from envs.quadrotor_env import QuadrotorEnv
 from envs.wrappers import HistoryBufferWrapper
+from utils.v2_support import load_v2_model, make_v2_eval_env, applied_action, V2_LABEL, V2_COLOR
 
 
 # -------------------------------------------------------------
@@ -44,9 +45,12 @@ def apply_stress_conditions(raw_env):
     raw_env.drag_coeff = 0.15
 
 
-def evaluate_policy_under_stress(model, num_episodes=30):
-    raw_env = QuadrotorEnv(enable_dr=False)
-    env = HistoryBufferWrapper(raw_env, history_length=config.HISTORY_LENGTH)
+def evaluate_policy_under_stress(model, num_episodes=30, use_v2_env=False):
+    if use_v2_env:
+        raw_env, env = make_v2_eval_env()
+    else:
+        raw_env = QuadrotorEnv(enable_dr=False)
+        env = HistoryBufferWrapper(raw_env, history_length=config.HISTORY_LENGTH)
 
     rmses = []
     max_displacements = []
@@ -72,9 +76,9 @@ def evaluate_policy_under_stress(model, num_episodes=30):
             action, _ = model.predict(obs, deterministic=True)
 
             ep_positions.append(raw_env.state["pos"].copy())
-            ep_actions.append(action.copy())
 
             obs, _, terminated, truncated, _ = env.step(action)
+            ep_actions.append(applied_action(raw_env, action))  # 모터에 실제 인가된 명령
             step += 1
             done = terminated or truncated
 
@@ -129,7 +133,7 @@ def evaluate_policy_under_stress(model, num_episodes=30):
     return metrics
 
 
-def plot_comparison(vanilla_data, dr_data):
+def plot_comparison(vanilla_data, dr_data, v2_data=None):
     v_sample = vanilla_data["sample"]
     d_sample = dr_data["sample"]
     target_z = 1.0
@@ -138,7 +142,9 @@ def plot_comparison(vanilla_data, dr_data):
 
     # 1. 고도(Z축) 응답 비교
     axes[0].plot(v_sample["times"], v_sample["positions"][:, 2], label="Vanilla PPO (Trained w/o DR)", color="crimson", lw=1.8, linestyle="--")
-    axes[0].plot(d_sample["times"], d_sample["positions"][:, 2], label="DR-PPO (Trained w/ DR)", color="royalblue", lw=2.0)
+    axes[0].plot(d_sample["times"], d_sample["positions"][:, 2], label="DR-PPO v1 (Trained w/ DR)", color="royalblue", lw=2.0)
+    if v2_data is not None:
+        axes[0].plot(v2_data["sample"]["times"], v2_data["sample"]["positions"][:, 2], label=V2_LABEL, color=V2_COLOR, lw=2.0)
     axes[0].axhline(target_z, color="black", linestyle=":", label="Target Altitude (1.0m)")
     axes[0].axvspan(3.0, 3.8, color="gray", alpha=0.25, label="Step Gust (4.0 m/s)")
     axes[0].set_ylabel("Altitude Z (m)", fontsize=11)
@@ -148,7 +154,9 @@ def plot_comparison(vanilla_data, dr_data):
 
     # 2. X축 밀림 및 복귀 응답 비교
     axes[1].plot(v_sample["times"], v_sample["positions"][:, 0], label="Vanilla PPO X", color="crimson", lw=1.8, linestyle="--")
-    axes[1].plot(d_sample["times"], d_sample["positions"][:, 0], label="DR-PPO X", color="royalblue", lw=2.0)
+    axes[1].plot(d_sample["times"], d_sample["positions"][:, 0], label="DR-PPO v1 X", color="royalblue", lw=2.0)
+    if v2_data is not None:
+        axes[1].plot(v2_data["sample"]["times"], v2_data["sample"]["positions"][:, 0], label="DR-PPO v2 X", color=V2_COLOR, lw=2.0)
     axes[1].axhline(0.0, color="black", linestyle=":")
     axes[1].axvspan(3.0, 3.8, color="gray", alpha=0.25)
     axes[1].set_ylabel("Position X (m)", fontsize=11)
@@ -157,7 +165,9 @@ def plot_comparison(vanilla_data, dr_data):
 
     # 3. 1번 모터 제어 입력 변화 비교 (Jittering 확인)
     axes[2].plot(v_sample["times"], v_sample["actions"][:, 0], label="Vanilla Motor 1 Cmd", color="crimson", lw=1.2, alpha=0.7)
-    axes[2].plot(d_sample["times"], d_sample["actions"][:, 0], label="DR-PPO Motor 1 Cmd", color="royalblue", lw=1.2, alpha=0.85)
+    axes[2].plot(d_sample["times"], d_sample["actions"][:, 0], label="DR-PPO v1 Motor 1 Cmd", color="royalblue", lw=1.2, alpha=0.85)
+    if v2_data is not None:
+        axes[2].plot(v2_data["sample"]["times"], v2_data["sample"]["actions"][:, 0], label="DR-PPO v2 Motor 1 Cmd", color=V2_COLOR, lw=1.5)
     axes[2].axvspan(3.0, 3.8, color="gray", alpha=0.25)
     axes[2].set_ylabel("Motor 1 Action [-1, 1]", fontsize=11)
     axes[2].set_xlabel("Time (s)", fontsize=11)
@@ -188,21 +198,30 @@ def main():
     dr_model = PPO.load(dr_path)
     dr_results = evaluate_policy_under_stress(dr_model, num_episodes=NUM_EVAL_EPISODES)
 
+    v2_model = load_v2_model()
+    v2_results = None
+    if v2_model is not None:
+        print("[3/3] DR-PPO v2 모델 평가 진행 중...")
+        v2_results = evaluate_policy_under_stress(v2_model, num_episodes=NUM_EVAL_EPISODES, use_v2_env=True)
+
     # -------------------------------------------------------------
     # 작성용 결과 요약 테이블 출력
     # -------------------------------------------------------------
     print("\n" + "=" * 70)
-    print(f"{'평가 지표 (Stress Test)':<28} | {'Vanilla PPO':<18} | {'DR-PPO (제안 기법)':<18}")
+    cols = [("Vanilla PPO", vanilla_results), ("DR-PPO v1", dr_results)]
+    if v2_results is not None:
+        cols.append(("DR-PPO v2", v2_results))
+    print(f"{'평가 지표 (Stress Test)':<28} | " + " | ".join(f"{n:<22}" for n, _ in cols))
     print("-" * 70)
-    print(f"{'비행 생존율 (Survival Rate)':<28} | {vanilla_results['survival_rate']:>6.1f} %          | {dr_results['survival_rate']:>6.1f} %")
-    print(f"{'위치 오차 (RMSE)':<28} | {vanilla_results['rmse_mean']:.4f} ± {vanilla_results['rmse_std']:.4f} m | {dr_results['rmse_mean']:.4f} ± {dr_results['rmse_std']:.4f} m")
-    print(f"{'돌풍 최대 밀림 (Max Disp)':<28} | {vanilla_results['max_disp_mean']:.4f} ± {vanilla_results['max_disp_std']:.4f} m | {dr_results['max_disp_mean']:.4f} ± {dr_results['max_disp_std']:.4f} m")
-    print(f"{'제어 입력 진동 (Jitter)':<28} | {vanilla_results['jitter_mean']:.5f} ± {vanilla_results['jitter_std']:.5f} | {dr_results['jitter_mean']:.5f} ± {dr_results['jitter_std']:.5f}")
+    print(f"{'비행 생존율 (Survival Rate)':<28} | " + " | ".join(f"{r['survival_rate']:>6.1f} %{'':<14}" for _, r in cols))
+    print(f"{'위치 오차 (RMSE)':<28} | " + " | ".join(f"{r['rmse_mean']:.4f} ± {r['rmse_std']:.4f} m" for _, r in cols))
+    print(f"{'돌풍 최대 밀림 (Max Disp)':<28} | " + " | ".join(f"{r['max_disp_mean']:.4f} ± {r['max_disp_std']:.4f} m" for _, r in cols))
+    print(f"{'제어 입력 진동 (Jitter)':<28} | " + " | ".join(f"{r['jitter_mean']:.5f} ± {r['jitter_std']:.5f}" for _, r in cols))
     print("=" * 70)
 
     os.makedirs("./results", exist_ok=True)
-    plot_comparison(vanilla_results, dr_results)
+    plot_comparison(vanilla_results, dr_results, v2_results)
 
 
 if __name__ == "__main__":
-    main()
+    main()

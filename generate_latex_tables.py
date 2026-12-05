@@ -9,6 +9,7 @@ from envs.quadrotor_env import QuadrotorEnv
 from envs.wrappers import HistoryBufferWrapper
 from baselines.pid_controller import CascadedPIDController
 from utils.logger import PerformanceEvaluator
+from utils.v2_support import load_v2_model, make_v2_eval_env, applied_action
 
 
 OUTPUT_TEX_PATH = "./results/thesis_tables.tex"
@@ -77,15 +78,21 @@ def evaluate_3way_benchmark(episodes=15):
         return None
 
     speeds = [2.0, 5.0, 8.0]
-    models = {"PID": None, "Vanilla PPO": v_model, "DR-PPO (Ours)": dr_model}
+    models = {"PID": None, "Vanilla PPO": v_model, "DR-PPO v1": dr_model}
+    v2_model = load_v2_model()
+    if v2_model is not None:
+        models["DR-PPO v2 (Ours)"] = v2_model
     evaluator = PerformanceEvaluator(dt=config.DT)
     results = {m: {} for m in models}
 
     for w in speeds:
         config.STEP_GUST_MAGNITUDE = np.array([w, 0.0, 0.0], dtype=np.float32)
         for m_name, model in models.items():
-            raw_env = QuadrotorEnv(enable_dr=False)
-            env = HistoryBufferWrapper(raw_env, history_length=config.HISTORY_LENGTH)
+            if m_name == "DR-PPO v2 (Ours)":
+                raw_env, env = make_v2_eval_env()
+            else:
+                raw_env = QuadrotorEnv(enable_dr=False)
+                env = HistoryBufferWrapper(raw_env, history_length=config.HISTORY_LENGTH)
             pid = CascadedPIDController(dt=config.DT) if m_name == "PID" else None
 
             rmses, max_disps, survivals, settlings = [], [], [], []
@@ -126,7 +133,7 @@ def evaluate_3way_benchmark(episodes=15):
 
     # 풍속 민감도(2.0 -> 8.0 m/s 증가율) 콘솔 요약 출력
     print("  >> [풍속 민감도 요약: 2.0 m/s -> 8.0 m/s 증가율]")
-    for m_name in ["Vanilla PPO", "DR-PPO (Ours)"]:
+    for m_name in [m for m in results if m != "PID"]:
         r2, r8 = results[m_name][2.0]["rmse"][0], results[m_name][8.0]["rmse"][0]
         d2, d8 = results[m_name][2.0]["disp"][0], results[m_name][8.0]["disp"][0]
         r_inc = ((r8 - r2) / r2 * 100.0) if r2 > 0 else 0.0
@@ -155,7 +162,7 @@ def format_latex_table_3way(data):
     ]
 
     speeds = [2.0, 5.0, 8.0]
-    ctrl_names = ["PID", "Vanilla PPO", "DR-PPO (Ours)"]
+    ctrl_names = list(data.keys())
 
     for w in speeds:
         best_rmse = min(data[m][w]["rmse"][0] for m in ctrl_names)
@@ -163,7 +170,7 @@ def format_latex_table_3way(data):
         best_settle = min(data[m][w]["settling"][0] for m in ctrl_names)
         best_surv = max(data[m][w]["surv"] for m in ctrl_names)
 
-        tex.append(f"\\multirow{{3}}{{*}}{{{w:.1f} m/s}}")
+        tex.append(f"\\multirow{{{len(ctrl_names)}}}{{*}}{{{w:.1f} m/s}}")
         for m_name in ctrl_names:
             d = data[m_name][w]
             rmse_str = fmt_mean_std(
@@ -209,15 +216,21 @@ def evaluate_stress_benchmark(episodes=15, stress_gust=4.0):
         print("[경고] Vanilla 또는 DR-PPO 가중치가 없어 스트레스 평가를 건너뜁니다.")
         return None
 
-    models = {"Vanilla PPO": v_model, "DR-PPO (Ours)": dr_model}
+    models = {"Vanilla PPO": v_model, "DR-PPO v1": dr_model}
+    v2_model = load_v2_model()
+    if v2_model is not None:
+        models["DR-PPO v2 (Ours)"] = v2_model
     evaluator = PerformanceEvaluator(dt=config.DT)
     results = {}
 
     config.STEP_GUST_MAGNITUDE = np.array([stress_gust, 0.0, 0.0], dtype=np.float32)
 
     for m_name, model in models.items():
-        raw_env = QuadrotorEnv(enable_dr=False)
-        env = HistoryBufferWrapper(raw_env, history_length=config.HISTORY_LENGTH)
+        if m_name == "DR-PPO v2 (Ours)":
+            raw_env, env = make_v2_eval_env()
+        else:
+            raw_env = QuadrotorEnv(enable_dr=False)
+            env = HistoryBufferWrapper(raw_env, history_length=config.HISTORY_LENGTH)
 
         z_ss_list, z_err_list = [], []
         rmses, disps, jitters, survivals = [], [], [], []
@@ -233,8 +246,8 @@ def evaluate_stress_benchmark(episodes=15, stress_gust=4.0):
             while step < config.MAX_STEPS and not done:
                 act, _ = model.predict(obs, deterministic=True)
                 ep_pos.append(raw_env.state["pos"].copy())
-                ep_act.append(act.copy())
                 obs, _, term, trunc, _ = env.step(act)
+                ep_act.append(applied_action(raw_env, act))  # 모터에 실제 인가된 명령
                 step += 1
                 done = term or trunc
 
@@ -262,14 +275,14 @@ def evaluate_stress_benchmark(episodes=15, stress_gust=4.0):
 
     # 콘솔 상세 요약 출력 (논문 <표 7> 및 본문 대조용)
     v_res = results["Vanilla PPO"]
-    d_res = results["DR-PPO (Ours)"]
+    d_res = results["DR-PPO v1"]
     z_err_red = (
         (v_res["z_err"][0] - d_res["z_err"][0]) / v_res["z_err"][0] * 100.0
         if v_res["z_err"][0] > 0
         else 0.0
     )
     print(f"  >> [스트레스 테스트 요약 (N={episodes}, Gust={stress_gust:.1f} m/s)]")
-    for m_name in ["Vanilla PPO", "DR-PPO (Ours)"]:
+    for m_name in results:
         r = results[m_name]
         print(
             f"     - {m_name:<14}: z_ss={r['z_ss'][0]:.3f}±{r['z_ss'][1]:.3f} m | "
@@ -277,7 +290,10 @@ def evaluate_stress_benchmark(episodes=15, stress_gust=4.0):
             f"RMSE={r['rmse'][0]:.3f}±{r['rmse'][1]:.3f} m | "
             f"MaxDisp={r['disp'][0]:.3f} m | Jitter={r['jitter'][0]:.5f} | Surv={r['surv']:.1f}%"
         )
-    print(f"     - 고도 오차(e_z) 감소율 (DR vs Vanilla): {z_err_red:+.1f}%")
+    print(f"     - 고도 오차(e_z) 감소율 (DR v1 vs Vanilla): {z_err_red:+.1f}%")
+    if "DR-PPO v2 (Ours)" in results and v_res["z_err"][0] > 0:
+        v2_red = (v_res["z_err"][0] - results["DR-PPO v2 (Ours)"]["z_err"][0]) / v_res["z_err"][0] * 100.0
+        print(f"     - 고도 오차(e_z) 감소율 (DR v2 vs Vanilla): {v2_red:+.1f}%")
 
     return results, stress_gust
 
@@ -287,7 +303,7 @@ def format_latex_table_stress(result_tuple):
         return "% [Table 2 생략: 모델 가중치 미존재]\n"
 
     data, stress_gust = result_tuple
-    ctrl_names = ["Vanilla PPO", "DR-PPO (Ours)"]
+    ctrl_names = list(data.keys())
 
     best_z_err = min(data[m]["z_err"][0] for m in ctrl_names)
     best_rmse = min(data[m]["rmse"][0] for m in ctrl_names)
@@ -669,4 +685,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    main()
