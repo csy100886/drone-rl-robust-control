@@ -11,20 +11,23 @@
 \toprule
 \textbf{풍속 ($v_w$)} & \textbf{제어기 (Controller)} & \textbf{위치 RMSE (m)} $\downarrow$ & \textbf{최대 밀림 ($e_{\max}$) (m)} $\downarrow$ & \textbf{정착 시간 ($T_s$) (s)} $\downarrow$ & \textbf{생존율 (\%)} $\uparrow$ \\
 \midrule
-\multirow{3}{*}{2.0 m/s}
- & PID              & $0.294 \pm 0.029$ & $1.210 \pm 0.175$ & $6.20 \pm 0.00$ & 0.0\% \\
- & Vanilla PPO      & $\mathbf{0.030 \pm 0.003}$ & $\mathbf{0.039 \pm 0.004}$ & $\mathbf{0.00 \pm 0.00}$ & \textbf{100.0\%} \\
- & DR-PPO (Ours)    & $0.073 \pm 0.005$ & $0.092 \pm 0.007$ & $6.20 \pm 0.00$ & \textbf{100.0\%} \\
+\multirow{4}{*}{2.0 m/s}
+ & PID              & $0.034 \pm 0.006$ & $0.065 \pm 0.020$ & $0.76 \pm 0.58$ & \textbf{100.0\%} \\
+ & Vanilla PPO      & $0.032 \pm 0.002$ & $\mathbf{0.044 \pm 0.005}$ & $\mathbf{0.05 \pm 0.13}$ & \textbf{100.0\%} \\
+ & DR-PPO v1        & $0.072 \pm 0.003$ & $0.092 \pm 0.003$ & $6.20 \pm 0.00$ & \textbf{100.0\%} \\
+ & DR-PPO v2 (Ours) & $\mathbf{0.031 \pm 0.003}$ & $0.054 \pm 0.010$ & $0.38 \pm 0.33$ & \textbf{100.0\%} \\
 \cmidrule{1-6}
-\multirow{3}{*}{5.0 m/s}
- & PID              & $0.312 \pm 0.034$ & $1.281 \pm 0.189$ & $6.20 \pm 0.00$ & 0.0\% \\
- & Vanilla PPO      & $\mathbf{0.038 \pm 0.004}$ & $\mathbf{0.086 \pm 0.009}$ & $\mathbf{0.75 \pm 0.13}$ & \textbf{100.0\%} \\
- & DR-PPO (Ours)    & $0.076 \pm 0.005$ & $0.119 \pm 0.009$ & $6.20 \pm 0.00$ & \textbf{100.0\%} \\
+\multirow{4}{*}{5.0 m/s}
+ & PID              & $0.057 \pm 0.007$ & $0.153 \pm 0.020$ & $1.52 \pm 0.16$ & \textbf{100.0\%} \\
+ & Vanilla PPO      & $\mathbf{0.038 \pm 0.003}$ & $\mathbf{0.087 \pm 0.011}$ & $\mathbf{0.74 \pm 0.15}$ & \textbf{100.0\%} \\
+ & DR-PPO v1        & $0.076 \pm 0.003$ & $0.119 \pm 0.004$ & $6.20 \pm 0.00$ & \textbf{100.0\%} \\
+ & DR-PPO v2 (Ours) & $0.040 \pm 0.003$ & $0.104 \pm 0.011$ & $0.89 \pm 0.16$ & \textbf{100.0\%} \\
 \cmidrule{1-6}
-\multirow{3}{*}{8.0 m/s}
- & PID              & $0.306 \pm 0.024$ & $1.129 \pm 0.173$ & $6.20 \pm 0.00$ & 0.0\% \\
- & Vanilla PPO      & $\mathbf{0.046 \pm 0.002}$ & $\mathbf{0.133 \pm 0.008}$ & $\mathbf{0.89 \pm 0.09}$ & \textbf{100.0\%} \\
- & DR-PPO (Ours)    & $0.080 \pm 0.003$ & $0.150 \pm 0.007$ & $6.20 \pm 0.00$ & \textbf{100.0\%} \\
+\multirow{4}{*}{8.0 m/s}
+ & PID              & $0.085 \pm 0.007$ & $0.242 \pm 0.020$ & $1.68 \pm 0.11$ & \textbf{100.0\%} \\
+ & Vanilla PPO      & $\mathbf{0.048 \pm 0.003}$ & $\mathbf{0.136 \pm 0.011}$ & $\mathbf{0.94 \pm 0.13}$ & \textbf{100.0\%} \\
+ & DR-PPO v1        & $0.081 \pm 0.003$ & $0.150 \pm 0.005$ & $6.20 \pm 0.00$ & \textbf{100.0\%} \\
+ & DR-PPO v2 (Ours) & $0.052 \pm 0.004$ & $0.156 \pm 0.012$ & $1.08 \pm 0.11$ & \textbf{100.0\%} \\
 \bottomrule
 \end{tabular}
 \end{table*}
@@ -38,8 +41,9 @@
 \toprule
 \textbf{제어기} & \textbf{정상상태 고도 ($z_{\text{ss}}$) (m)} & \textbf{고도 오차 ($e_z$) (m)} $\downarrow$ & \textbf{위치 RMSE (m)} $\downarrow$ & \textbf{최대 밀림 (m)} $\downarrow$ & \textbf{제어 진동 (Jitter)} $\downarrow$ & \textbf{생존율 (\%)} $\uparrow$ \\
 \midrule
-Vanilla PPO      & $0.449 \pm 0.009$ & $0.551 \pm 0.009$ & $0.506 \pm 0.008$ & $0.571 \pm 0.013$ & \textbf{0.00771} & \textbf{100.0\%} \\
-DR-PPO (Ours)    & $\mathbf{0.907 \pm 0.001}$ & $\mathbf{0.093 \pm 0.001}$ & $\mathbf{0.116 \pm 0.003}$ & $\mathbf{0.138 \pm 0.005}$ & 0.03797 & \textbf{100.0\%} \\
+Vanilla PPO      & $0.449 \pm 0.009$ & $0.551 \pm 0.009$ & $0.508 \pm 0.009$ & $0.570 \pm 0.011$ & 0.00760 & \textbf{100.0\%} \\
+DR-PPO v1        & $0.907 \pm 0.001$ & $0.093 \pm 0.001$ & $0.116 \pm 0.003$ & $0.137 \pm 0.007$ & 0.03721 & \textbf{100.0\%} \\
+DR-PPO v2 (Ours) & $\mathbf{0.998 \pm 0.001}$ & $\mathbf{0.002 \pm 0.001}$ & $\mathbf{0.064 \pm 0.005}$ & $\mathbf{0.120 \pm 0.010}$ & \textbf{0.00124} & \textbf{100.0\%} \\
 \bottomrule
 \end{tabular}
 \end{table*}
@@ -53,9 +57,9 @@ DR-PPO (Ours)    & $\mathbf{0.907 \pm 0.001}$ & $\mathbf{0.093 \pm 0.001}$ & $\m
 \toprule
 \textbf{버퍼 길이 ($K$)} & \textbf{관찰 차원} & \textbf{위치 RMSE (m)} $\downarrow$ & \textbf{최대 밀림 (m)} $\downarrow$ & \textbf{정착 시간 ($T_s$) (s)} $\downarrow$ & \textbf{Jitter} $\downarrow$ \\
 \midrule
-$K=0$ (Markovian)    & 18 & $\mathbf{0.057 \pm 0.010}$ & $\mathbf{0.072 \pm 0.017}$ & $\mathbf{4.25 \pm 2.62}$ & 0.60320 \\
-$K=2$                & 54 & $0.198 \pm 0.006$ & $0.285 \pm 0.010$ & $6.20 \pm 0.00$ & \textbf{0.13095} \\
-$K=4$ (Ours)         & 90 & $0.071 \pm 0.003$ & $0.094 \pm 0.007$ & $5.66 \pm 1.40$ & 0.53755 \\
+$K=0$ (Markovian)    & 18 & $\mathbf{0.053 \pm 0.008}$ & $\mathbf{0.066 \pm 0.012}$ & $\mathbf{4.31 \pm 2.64}$ & 0.32737 \\
+$K=2$                & 54 & $0.198 \pm 0.006$ & $0.284 \pm 0.009$ & $6.20 \pm 0.00$ & \textbf{0.12990} \\
+$K=4$ (Ours)         & 90 & $0.070 \pm 0.003$ & $0.091 \pm 0.008$ & $5.65 \pm 1.05$ & 0.53961 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -69,10 +73,10 @@ $K=4$ (Ours)         & 90 & $0.071 \pm 0.003$ & $0.094 \pm 0.007$ & $5.66 \pm 1.
 \toprule
 \textbf{학습 구성 (Ablation Variant)} & \textbf{질량 RMSE (m)} $\downarrow$ & \textbf{지연 RMSE (m)} $\downarrow$ & \textbf{복합 RMSE (m)} $\downarrow$ & \textbf{복합 고도 ($z_{\text{ss}}$) (m)} & \textbf{생존율 (\%)} $\uparrow$ \\
 \midrule
-Full DR (Mass + Tau) (Ours)  & $0.125 \pm 0.002$ & $0.070 \pm 0.004$ & $0.116 \pm 0.003$ & $0.907 \pm 0.001$ & \textbf{100.0\%} \\
-No Mass DR (Tau Only)        & $0.087 \pm 0.009$ & $0.061 \pm 0.004$ & $0.137 \pm 0.010$ & $0.857 \pm 0.008$ & \textbf{100.0\%} \\
-No Tau DR (Mass Only)        & $\mathbf{0.066 \pm 0.004}$ & $0.071 \pm 0.007$ & $\mathbf{0.092 \pm 0.005}$ & $\mathbf{0.943 \pm 0.006}$ & \textbf{100.0\%} \\
-Vanilla (No DR)              & $0.554 \pm 0.005$ & $\mathbf{0.034 \pm 0.003}$ & $0.511 \pm 0.011$ & $0.446 \pm 0.011$ & \textbf{100.0\%} \\
+Full DR (Mass + Tau) (Ours)  & $0.124 \pm 0.004$ & $0.070 \pm 0.005$ & $0.115 \pm 0.003$ & $0.907 \pm 0.001$ & \textbf{100.0\%} \\
+No Mass DR (Tau Only)        & $0.084 \pm 0.009$ & $0.061 \pm 0.005$ & $0.137 \pm 0.012$ & $0.861 \pm 0.014$ & \textbf{100.0\%} \\
+No Tau DR (Mass Only)        & $\mathbf{0.066 \pm 0.004}$ & $0.068 \pm 0.009$ & $\mathbf{0.092 \pm 0.006}$ & $\mathbf{0.945 \pm 0.005}$ & \textbf{100.0\%} \\
+Vanilla (No DR)              & $0.556 \pm 0.005$ & $\mathbf{0.036 \pm 0.004}$ & $0.509 \pm 0.008$ & $0.449 \pm 0.009$ & \textbf{100.0\%} \\
 \bottomrule
 \end{tabular}
 \end{table*}
