@@ -23,12 +23,12 @@ class CascadedPIDController:
         self.ki_pos_z = 2.0
 
         # 2. 자세 루프(Attitude Loop) 게인
-        self.kp_att_rp = 8.0
-        self.kd_att_rp = 0.8
+        self.kp_att_rp = 200.0   # 내부 루프 고유진동수 ~14 rad/s (외부 루프 대비 약 10배)
+        self.kd_att_rp = 22.0    # 감쇠비 ~0.78
         self.ki_att_rp = 0.1
 
-        self.kp_att_yaw = 3.0
-        self.kd_att_yaw = 0.4
+        self.kp_att_yaw = 50.0
+        self.kd_att_yaw = 11.0
 
         # 적분 오차 버퍼
         self.reset()

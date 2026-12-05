@@ -37,6 +37,8 @@ class QuadrotorEnv(gym.Env):
 
     def reset(self, seed=None, options=None):
         super().reset(seed=seed)
+        if seed is not None:
+            np.random.seed(seed)  # 난류·초기상태·DR 샘플링이 전역 np.random을 쓰므로 시드 고정
         self.disturbance.reset()
         self.step_count = 0
         self.prev_action = np.zeros(4, dtype=np.float32)
